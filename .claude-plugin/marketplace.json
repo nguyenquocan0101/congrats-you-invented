@@ -1,0 +1,15 @@
+{
+  "name": "congrats-you-invented",
+  "description": "Skills for vertical 3D explainer videos in the \"Congratulations, you just invented…\" style.",
+  "owner": {
+    "name": "nguyenquocan0101",
+    "url": "https://github.com/nguyenquocan0101"
+  },
+  "plugins": [
+    {
+      "name": "congrats-you-invented",
+      "source": "./",
+      "description": "From an idea to a 1080×1920 mp4: script, 3D scenes, camera, captions, sound, render and checks."
+    }
+  ]
+}

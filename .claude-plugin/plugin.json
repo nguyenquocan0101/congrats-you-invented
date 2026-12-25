@@ -1,0 +1,13 @@
+{
+  "name": "congrats-you-invented",
+  "version": "1.0.0",
+  "description": "Skills that turn an idea into a vertical 3D explainer video in the \"Congratulations, you just invented…\" style, made with three.js and rendered to an mp4.",
+  "author": {
+    "name": "nguyenquocan0101",
+    "url": "https://github.com/nguyenquocan0101"
+  },
+  "homepage": "https://github.com/nguyenquocan0101/congrats-you-invented",
+  "repository": "https://github.com/nguyenquocan0101/congrats-you-invented",
+  "license": "MIT",
+  "keywords": ["three.js", "video", "explainer", "animation", "vertical-video", "sound-effects"]
+}
