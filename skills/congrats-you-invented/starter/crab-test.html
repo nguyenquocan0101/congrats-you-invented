@@ -1,0 +1,327 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Crab test</title>
+<!--
+  Every camera angle and pose of the crab, one per second: second 0 shows VIEWS[0], second 1 shows VIEWS[1], …
+  Look at these after a change in lib/crab.js or lib/creature.js, then run the check by numbers in the console:
+    await window.film.ready; window.film.check()
+-->
+<script type="importmap">
+  {
+    "imports": {
+      "three": "./node_modules/three/build/three.module.js",
+      "three/addons/": "./node_modules/three/examples/jsm/"
+    }
+  }
+</script>
+<script type="module">
+  import * as THREE from 'three';
+  import { clamp } from './lib/ease.js';
+  import { createStage } from './lib/stage.js';
+  import { createCrab, createMoltShell } from './lib/crab.js';
+
+  const stage = createStage();
+  stage.light.center.set(0, 0.5, 0);
+
+  // ───────────────────────── The views
+  /** Camera angles: position, point it looks at, vertical field of view in degrees. */
+  const CAMERAS = {
+    diagonal: { from: [3.6, 3.2, 7.4], to: [0, 0.38, 0.1], fov: 36 },
+    low: { from: [1.2, 0.5, 8.2], to: [0, 0.5, 0.1], fov: 35 },
+    top: { from: [0, 9.6, 0.5], to: [0, 0, 0.1], fov: 34 },
+    side: { from: [8.6, 1.6, 0.3], to: [0, 0.42, 0.1], fov: 34 },
+    behind: { from: [-2.6, 2.8, -7.8], to: [0, 0.42, 0], fov: 35 },
+    face: { from: [0.9, 0.95, 3.6], to: [0.02, 0.45, 0.3], fov: 34 },
+    near: { from: [1.9, 1.5, 4.0], to: [0.1, 0.42, 0.45], fov: 36 },
+    below: { from: [2.2, -2.4, 6.6], to: [0, 0.4, 0.1], fov: 34 },
+    wide: { from: [2.2, 2.6, 9.4], to: [0, 0.75, 0.1], fov: 37 },
+    claw: { from: [1.2, 0.9, 3.6], to: [0.55, 0.3, 0.9], fov: 26 },
+    leg: { from: [4.6, 1.3, 2.2], to: [0.95, 0.35, 0], fov: 24 },
+    back: { from: [0.8, 3.4, 2.6], to: [0, 0.55, 0], fov: 26 },
+  };
+
+  /** camera, pose, what: 'crab' (default), 'soft', 'coarse' (detail 0.4), 'three' seeds or 'molt'; lift in units. */
+  const VIEWS = [
+    // 0–9: camera angles
+    { camera: 'diagonal' },
+    { camera: 'low' },
+    { camera: 'top' },
+    { camera: 'side' },
+    { camera: 'behind' },
+    { camera: 'face' },
+    { camera: 'near' },
+    { camera: 'diagonal', what: 'soft' },
+    { camera: 'diagonal', what: 'coarse' },
+    { camera: 'wide', what: 'three' },
+    // 10–35: poses
+    { camera: 'wide', pose: { clawL: 0.5, clawR: 0.5, pinchL: 0.5, pinchR: 0.5 } },
+    { camera: 'wide', pose: { clawL: 1, clawR: 1, pinchL: 1, pinchR: 1 } },
+    { camera: 'wide', pose: { clawL: 1, clawR: 1, spread: 0.5, pinchL: 1, pinchR: 1 } },
+    { camera: 'wide', pose: { clawL: 1, clawR: 1, spread: 1, pinchL: 1, pinchR: 1 } },
+    { camera: 'wide', pose: { limp: 0.5 } },
+    { camera: 'wide', pose: { limp: 1 } },
+    { camera: 'wide', pose: { limp: 1, pale: 1 } },
+    { camera: 'wide', pose: { pale: 0.5 } },
+    { camera: 'wide', pose: { pale: 1 } },
+    { camera: 'wide', pose: { dangle: 0.5, swing: 0.2 }, lift: 0.5 },
+    { camera: 'wide', pose: { dangle: 1, swing: 0 }, lift: 1 },
+    { camera: 'wide', pose: { dangle: 1, swing: 0.5 }, lift: 1 },
+    { camera: 'wide', pose: { swell: 0.5 } },
+    { camera: 'wide', pose: { swell: 1 } },
+    { camera: 'wide', pose: { step: 0.1, stride: 1 } },
+    { camera: 'wide', pose: { step: 0.35, stride: 1 } },
+    { camera: 'wide', pose: { step: 0.6, stride: 1 } },
+    { camera: 'wide', pose: { step: 0.85, stride: 1 } },
+    { camera: 'face', pose: { look: 1 } },
+    { camera: 'face', pose: { look: -1 } },
+    { camera: 'face', pose: { eyesShut: 0.5 } },
+    { camera: 'face', pose: { eyesShut: 1 } },
+    { camera: 'wide', pose: { clawL: 1, clawR: 0, pinchL: 1 } },
+    { camera: 'wide', pose: { clawL: 0.5, clawR: 0.5, spread: 1, pinchL: 0.6, pinchR: 0.6 } },
+    { camera: 'wide', pose: { spread: 1 } },
+    { camera: 'wide', what: 'molt' },
+    // 36–40: close-ups
+    { camera: 'claw' },
+    { camera: 'leg' },
+    { camera: 'back' },
+    { camera: 'below' },
+    { camera: 'claw', pose: { clawL: 0.5, pinchL: 1 } },
+  ];
+
+  /** The animals of each `what`, created when they are first needed. */
+  const CREATE = {
+    crab: () => [createCrab()],
+    soft: () => [createCrab({ shell: 'soft' })],
+    coarse: () => [createCrab({ detail: 0.4 })],
+    three: () => [1, 2, 3].map((seed) => createCrab({ seed })),
+    molt: () => [createMoltShell()],
+  };
+  const created = new Map();
+  function animals(what) {
+    if (!created.has(what)) {
+      const list = CREATE[what]();
+      for (const { group } of list) stage.scene.add(group);
+      created.set(what, list);
+    }
+    return created.get(what);
+  }
+
+  function update(t) {
+    const { camera, pose, what = 'crab', lift = 0 } = VIEWS[clamp(Math.floor(t + 1e-6), 0, VIEWS.length - 1)];
+    const shown = animals(what);
+    for (const list of created.values()) for (const { group } of list) group.visible = list === shown;
+    shown.forEach((animal, i) => {
+      animal.group.position.set((i - (shown.length - 1) / 2) * 2.85, lift, 0);
+      animal.pose?.(pose);
+    });
+
+    const { from, to, fov } = CAMERAS[camera];
+    const distance = shown.length > 1 ? 2.35 : 1;
+    stage.camera.position.set(from[0] * distance, from[1] * distance, from[2] * distance);
+    stage.camera.fov = fov;
+    stage.camera.lookAt(to[0], to[1] + lift * 0.6, to[2]);
+    stage.camera.updateProjectionMatrix();
+    stage.light.radius = shown.length > 1 ? 6 : 2.6;
+  }
+
+  // ───────────────────────── Check by numbers: size, feet on the ground, parts passing through each other
+  const CHECK_POSES = {
+    rest: {},
+    restOpen: { pinchL: 1, pinchR: 1 },
+    reach: { clawL: 0.5, clawR: 0.5 },
+    reach25: { clawL: 0.25, clawR: 0.25 },
+    raise75: { clawL: 0.75, clawR: 0.75 },
+    raise: { clawL: 1, clawR: 1, pinchL: 1, pinchR: 1 },
+    threat50: { clawL: 1, clawR: 1, spread: 0.5, pinchL: 1, pinchR: 1 },
+    threat: { clawL: 1, clawR: 1, spread: 1, pinchL: 1, pinchR: 1 },
+    spread: { spread: 1 },
+    spread50: { spread: 0.5 },
+    reachSpread: { clawL: 0.5, clawR: 0.5, spread: 1 },
+    limp50: { limp: 0.5 },
+    limp: { limp: 1 },
+    dangle50: { dangle: 0.5 },
+    swing0: { dangle: 1 },
+    swing25: { dangle: 1, swing: 0.25 },
+    swing50: { dangle: 1, swing: 0.5 },
+    swing75: { dangle: 1, swing: 0.75 },
+    swell50: { swell: 0.5 },
+    swell: { swell: 1 },
+    swellThreat: { swell: 1, clawL: 1, clawR: 1, spread: 1, pinchL: 1 },
+    step0: { step: 0, stride: 1 },
+    step30: { step: 0.3, stride: 1 },
+    step60: { step: 0.6, stride: 1 },
+    step80: { step: 0.8, stride: 1 },
+  };
+
+  /** Which part a bone moves: the limb, and the segment counted from the body. */
+  function partOfBone(bone) {
+    const part = (limb, segment) => ({
+      limb,
+      segment,
+      name: segment === undefined ? limb : `${limb}.${segment}`,
+    });
+    if (bone < 2) return part('body');
+    if (bone < 4) return part('eye' + 'LR'[bone - 2]);
+    if (bone < 12) return part('claw' + 'LR'[(bone - 4) >> 2], bone & 3);
+    if (bone < 36) return part(`leg${'LR'[bone < 24 ? 0 : 1]}${(((bone - 12) % 12) >> 2) + 1}`, bone & 3);
+    return part('swimLeg' + 'LR'[(bone - 36) >> 2], bone & 3);
+  }
+
+  /** Parts that share a joint overlap on purpose: the ball of one sits in the socket of the other. */
+  function shareJoint(a, b) {
+    if (a.name === b.name) return true;
+    if (a.limb === b.limb) return Math.abs(a.segment - b.segment) < 2;
+    const limb = a.limb === 'body' ? b : b.limb === 'body' ? a : null;
+    return limb !== null && !limb.segment;
+  }
+
+  const CELL = 0.04; // units, size of a cell in the grid that finds triangles above a point
+  const cellKey = (x, z) => x * 4096 + z;
+
+  /** For one part: a grid in the XZ plane that lists the triangles over each cell. */
+  function triangleGrid(points, index, triangles) {
+    const grid = new Map();
+    for (const first of triangles) {
+      const corners = [0, 1, 2].map((k) => index[first + k] * 3);
+      const xs = corners.map((c) => points[c]);
+      const zs = corners.map((c) => points[c + 2]);
+      for (let x = Math.floor(Math.min(...xs) / CELL); x <= Math.floor(Math.max(...xs) / CELL); x++) {
+        for (let z = Math.floor(Math.min(...zs) / CELL); z <= Math.floor(Math.max(...zs) / CELL); z++) {
+          const key = cellKey(x, z);
+          if (!grid.has(key)) grid.set(key, []);
+          grid.get(key).push(first);
+        }
+      }
+    }
+    return grid;
+  }
+
+  /**
+   * How deep a point lies inside a closed part, measured straight up or down in units; 0 = outside. It counts the
+   * surfaces that a vertical line crosses above and below the point, with their direction.
+   */
+  function depthInside(grid, points, index, x, y, z) {
+    const triangles = grid.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL)));
+    if (!triangles) return 0;
+    let above = 0;
+    let below = 0;
+    let nearest = Infinity;
+    for (const first of triangles) {
+      const [a, b, c] = [index[first] * 3, index[first + 1] * 3, index[first + 2] * 3];
+      const [ax, az] = [points[a] - x, points[a + 2] - z];
+      const [bx, bz] = [points[b] - x, points[b + 2] - z];
+      const [cx, cz] = [points[c] - x, points[c + 2] - z];
+      const weightC = ax * bz - az * bx;
+      const weightA = bx * cz - bz * cx;
+      const weightB = cx * az - cz * ax;
+      const hit =
+        (weightC >= 0 && weightA >= 0 && weightB >= 0) || (weightC <= 0 && weightA <= 0 && weightB <= 0);
+      const total = weightC + weightA + weightB;
+      if (!hit || !total) continue;
+      const height =
+        (points[a + 1] * weightA + points[b + 1] * weightB + points[c + 1] * weightC) / total - y;
+      if (height > 0) above += total > 0 ? -1 : 1;
+      else below += total > 0 ? 1 : -1;
+      nearest = Math.min(nearest, Math.abs(height));
+    }
+    return above > 0 && below > 0 ? nearest : 0;
+  }
+
+  /** Vertex positions of a posed crab in units, as [x, y, z, x, y, z, …]. */
+  function posedPoints(mesh) {
+    const count = mesh.geometry.attributes.position.count;
+    const points = new Float32Array(count * 3);
+    const v = new THREE.Vector3();
+    const box = new THREE.Box3();
+    for (let i = 0; i < count; i++) {
+      mesh.getVertexPosition(i, v);
+      v.multiplyScalar(mesh.scale.x);
+      v.toArray(points, i * 3);
+      box.expandByPoint(v);
+    }
+    return { points, box };
+  }
+
+  /** The deepest overlap of every two parts that share no joint, deepest first. */
+  function findOverlaps(mesh, points) {
+    const index = mesh.geometry.index.array;
+    const boneOf = mesh.geometry.attributes.skinIndex;
+    const parts = new Map();
+    for (let i = 0; i < index.length; i += 3) {
+      const part = partOfBone(boneOf.getX(index[i]));
+      if (!parts.has(part.name)) parts.set(part.name, { ...part, triangles: [] });
+      parts.get(part.name).triangles.push(i);
+    }
+    for (const part of parts.values()) part.grid = triangleGrid(points, index, part.triangles);
+    // for every part, the other parts it must not touch
+    for (const part of parts.values())
+      part.strangers = [...parts.values()].filter((o) => !shareJoint(part, o));
+
+    const deepest = new Map();
+    for (let i = 0; i < points.length / 3; i += 2) {
+      const part = parts.get(partOfBone(boneOf.getX(i)).name);
+      const at = points.slice(i * 3, i * 3 + 3);
+      for (const other of part.strangers) {
+        const depth = depthInside(other.grid, points, index, ...at);
+        if (depth <= 0.006) continue;
+        const pair = [part.name, other.name].sort().join(' × ');
+        if (!deepest.has(pair) || deepest.get(pair).depth < depth) deepest.set(pair, { pair, depth, at });
+      }
+    }
+    return [...deepest.values()].sort((a, b) => b.depth - a.depth);
+  }
+
+  function describePose(crab, pose) {
+    crab.pose(pose);
+    const mesh = crab.group.children[0];
+    const { points, box } = posedPoints(mesh);
+    const { min, max } = box;
+    const f = (x) => x.toFixed(2);
+    const overlaps = findOverlaps(mesh, points)
+      .slice(0, 8)
+      .map(({ pair, depth, at }) => `${pair} ${depth.toFixed(3)} at ${[...at].map(f).join(',')}`);
+    return (
+      `width ${f(max.x - min.x)} (${f(min.x)}..${f(max.x)}) depth ${f(max.z - min.z)} (${f(min.z)}..${f(max.z)}) ` +
+      `height ${min.y.toFixed(3)}..${f(max.y)} | overlaps: ${overlaps.join(', ') || 'none'}`
+    );
+  }
+
+  function describeMesh(name, { group }) {
+    let meshes = 0;
+    let triangles = 0;
+    group.traverse((object) => {
+      if (!object.isMesh) return;
+      meshes++;
+      triangles += object.geometry.index.count / 3;
+    });
+    return `${name}: ${triangles} triangles, ${meshes} mesh`;
+  }
+
+  /**
+   * Prints one line per pose: size, lowest point (about 0 when the feet touch the ground), and how deep parts that
+   * share no joint pass through each other; all in units (1 = 100 mm).
+   * @returns {string[]} the same lines
+   */
+  function check() {
+    const crab = createCrab();
+    const lines = [
+      describeMesh('detail 1', crab),
+      describeMesh('detail 0.4', createCrab({ detail: 0.4 })),
+      describeMesh('molt shell', createMoltShell()),
+    ];
+    for (const [name, pose] of Object.entries(CHECK_POSES)) {
+      lines.push(name.padEnd(12) + describePose(crab, pose));
+    }
+    for (const line of lines) console.log(line);
+    return lines;
+  }
+
+  window.film = {
+    ready: Promise.resolve(),
+    canvas: stage.canvas,
+    duration: VIEWS.length,
+    // the pose jumps from one second to the next, so the shutter stays shut whatever the caller asks for
+    draw: (t, { samples } = {}) => stage.draw(t, update, { samples, shutter: 0 }),
+    check,
+  };
+</script>

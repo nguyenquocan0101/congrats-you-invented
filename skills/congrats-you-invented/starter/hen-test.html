@@ -1,0 +1,278 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Hen test</title>
+<!--
+  Every camera angle and pose of the hen and the chick, one per second: second 0 shows VIEWS[0], second 1
+  shows VIEWS[1], … Draw them all at once:
+    node tools/render.mjs sheet hen-test.html 0:51:1 cols=10 width=216 samples=4
+  Look at these after a change in lib/hen.js, then run the check by numbers in the console:
+    await window.film.ready; window.film.check()
+-->
+<script type="importmap">
+  {
+    "imports": {
+      "three": "./node_modules/three/build/three.module.js",
+      "three/addons/": "./node_modules/three/examples/jsm/"
+    }
+  }
+</script>
+<script type="module">
+  import * as THREE from 'three';
+  import { clamp } from './lib/ease.js';
+  import {
+    CHICK_BEAK,
+    CHICK_CYCLE,
+    HEN_BEAK,
+    HEN_CYCLE,
+    PALETTES,
+    createChick,
+    createHen,
+  } from './lib/hen.js';
+  import { createStage } from './lib/stage.js';
+
+  const stage = createStage();
+
+  // ───────────────────────── The views
+  /** Camera angles: position, point it looks at, vertical field of view in degrees. */
+  const CAMERAS = {
+    // the hen
+    diagonal: { from: [7.5, 5, 12.5], to: [0, 2.1, 0.1], fov: 34 },
+    side: { from: [16.5, 2.6, 0.1], to: [0, 2.1, 0.1], fov: 34 },
+    right: { from: [-13, 4.5, 7], to: [0, 2.1, 0.2], fov: 34 },
+    front: { from: [0.6, 3, 15], to: [0, 2.1, 0], fov: 34 },
+    behind: { from: [-5.5, 5, -13.5], to: [0, 2.1, 0], fov: 34 },
+    top: { from: [0, 17, 0.6], to: [0, 1.5, 0.1], fov: 34 },
+    low: { from: [6, 0.6, 13], to: [0, 2.1, 0.2], fov: 34 },
+    head: { from: [2.6, 4, 4.6], to: [0, 3.65, 1.25], fov: 30 },
+    feathers: { from: [5.2, 3.2, 1.2], to: [0.4, 2.25, -0.1], fov: 30 },
+    tail: { from: [3.6, 4.6, -5], to: [0, 2.7, -1.2], fov: 32 },
+    feet: { from: [2.6, 1.3, 4.4], to: [0, 0.45, 0.2], fov: 28 },
+    row: { from: [0, 7, 32], to: [0, 2, 0], fov: 34 },
+    // the chick
+    chick: { from: [2.1, 1.4, 3.6], to: [0, 0.5, 0.05], fov: 30 },
+    chickSide: { from: [4.8, 0.8, 0.1], to: [0, 0.5, 0.1], fov: 30 },
+    chickFront: { from: [0.2, 0.8, 4.2], to: [0, 0.5, 0], fov: 30 },
+    chickBehind: { from: [-1.8, 1.5, -3.8], to: [0, 0.5, 0], fov: 30 },
+    chickHead: { from: [0.8, 1, 2], to: [0, 0.78, 0.25], fov: 30 },
+  };
+
+  /** camera, pose, what: 'hen' (default), 'chick', 'palettes', 'seeds' or 'family'. */
+  const VIEWS = [
+    // 0–10: camera angles and close-ups
+    { camera: 'diagonal' },
+    { camera: 'side' },
+    { camera: 'right' },
+    { camera: 'front' },
+    { camera: 'behind' },
+    { camera: 'top' },
+    { camera: 'low' },
+    { camera: 'head' },
+    { camera: 'feathers' },
+    { camera: 'tail' },
+    { camera: 'feet' },
+    // 11–21: drinking and swallowing, with the middle of each blend
+    { camera: 'side', pose: { drink: 0.25 } },
+    { camera: 'side', pose: { drink: 0.5 } },
+    { camera: 'side', pose: { drink: 0.75 } },
+    { camera: 'side', pose: { drink: 1 } },
+    { camera: 'diagonal', pose: { drink: 1 } },
+    { camera: 'front', pose: { drink: 1 } },
+    { camera: 'behind', pose: { drink: 1 } },
+    { camera: 'side', pose: { drink: 0.5, swallow: 0.5 } },
+    { camera: 'side', pose: { swallow: 0.5 } },
+    { camera: 'side', pose: { swallow: 1 } },
+    { camera: 'diagonal', pose: { swallow: 1 } },
+    // 22–31: the head
+    { camera: 'front', pose: { yaw: 0.5 } },
+    { camera: 'front', pose: { yaw: 1 } },
+    { camera: 'diagonal', pose: { yaw: -1 } },
+    { camera: 'behind', pose: { yaw: 1 } },
+    { camera: 'front', pose: { roll: 0.6 } },
+    { camera: 'front', pose: { roll: -0.6 } },
+    { camera: 'front', pose: { yaw: 0.75, roll: 0.5 } },
+    { camera: 'diagonal', pose: { drink: 1, yaw: 0.6 } },
+    { camera: 'side', pose: { bob: 2 } },
+    { camera: 'side', pose: { bob: -2 } },
+    // 32–37: walking
+    { camera: 'side', pose: { walk: 0, stride: 1 } },
+    { camera: 'side', pose: { walk: 0.25, stride: 1 } },
+    { camera: 'side', pose: { walk: 0.5, stride: 1 } },
+    { camera: 'side', pose: { walk: 0.75, stride: 1 } },
+    { camera: 'side', pose: { walk: 0.75, stride: 0.5 } },
+    { camera: 'diagonal', pose: { walk: 0.25, stride: 1 } },
+    // 38–40: several animals
+    { camera: 'row', what: 'palettes' },
+    { camera: 'row', what: 'seeds' },
+    { camera: 'row', what: 'family' },
+    // 41–51: the chick
+    { camera: 'chick', what: 'chick' },
+    { camera: 'chickSide', what: 'chick' },
+    { camera: 'chickFront', what: 'chick' },
+    { camera: 'chickBehind', what: 'chick' },
+    { camera: 'chickHead', what: 'chick' },
+    { camera: 'chickSide', what: 'chick', pose: { drink: 0.5 } },
+    { camera: 'chickSide', what: 'chick', pose: { drink: 1 } },
+    { camera: 'chick', what: 'chick', pose: { yaw: 1 } },
+    { camera: 'chick', what: 'chick', pose: { hop: 0.3 } },
+    { camera: 'chickSide', what: 'chick', pose: { walk: 0.25, stride: 1 } },
+    { camera: 'chickSide', what: 'chick', pose: { walk: 0.75, stride: 1 } },
+  ];
+
+  /** The animals of each `what`, created when they are first needed; a row has them 4 units apart. */
+  const CREATE = {
+    hen: () => [createHen()],
+    chick: () => [createChick()],
+    palettes: () => Object.keys(PALETTES).map((palette) => createHen({ palette })),
+    seeds: () => [1, 2, 3].map((seed) => createHen({ seed })),
+    family: () => [createHen(), createChick(), createChick({ seed: 2 })],
+  };
+  const created = new Map();
+  function animals(what) {
+    if (!created.has(what)) {
+      const list = CREATE[what]();
+      for (const { group } of list) stage.scene.add(group);
+      created.set(what, list);
+    }
+    return created.get(what);
+  }
+
+  function update(t) {
+    const { camera, pose, what = 'hen' } = VIEWS[clamp(Math.floor(t + 1e-6), 0, VIEWS.length - 1)];
+    const shown = animals(what);
+    for (const list of created.values()) for (const { group } of list) group.visible = list === shown;
+    shown.forEach((animal, i) => {
+      animal.group.position.x = (i - (shown.length - 1) / 2) * 4;
+      animal.pose(pose);
+    });
+
+    const { from, to, fov } = CAMERAS[camera];
+    stage.camera.position.set(...from);
+    stage.camera.fov = fov;
+    stage.camera.lookAt(...to);
+    stage.camera.updateProjectionMatrix();
+    stage.light.center.set(...to);
+    stage.light.radius = shown.length > 1 ? 8 : what === 'chick' ? 1.2 : 3.6;
+  }
+
+  // ───────────────────────── Check by numbers: size, feet on the ground, no sliding, reach of the beak
+  const HEN_POSES = {
+    rest: {},
+    drink50: { drink: 0.5 },
+    drink: { drink: 1 },
+    drinkYaw: { drink: 1, yaw: 0.6 },
+    swallow: { swallow: 1 },
+    bob: { bob: 2 },
+    walk25: { walk: 0.25, stride: 1 },
+    walk75: { walk: 0.75, stride: 1 },
+  };
+  const CHICK_POSES = {
+    rest: {},
+    drink50: { drink: 0.5 },
+    drink: { drink: 1 },
+    walk25: { walk: 0.25, stride: 1 },
+  };
+
+  const f = (x) => x.toFixed(2);
+  const verdict = (ok) => (ok ? 'ok' : 'WRONG');
+
+  /** Box around an object as it is posed now. */
+  function boxOf(object) {
+    object.updateWorldMatrix(true, true);
+    object.traverse((child) => child.isInstancedMesh && child.computeBoundingBox());
+    return new THREE.Box3().setFromObject(object, true);
+  }
+
+  function describePose({ group, pose, beak }, values) {
+    pose(values);
+    const { min, max } = boxOf(group);
+    const tip = beak.getWorldPosition(new THREE.Vector3());
+    const feet = group.getObjectsByProperty('name', 'foot').map((foot) => boxOf(foot).min.y);
+    const lowest = Math.min(...feet); // one foot may be in the air
+    return (
+      `width ${f(max.x - min.x)} depth ${f(max.z - min.z)} (${f(min.z)}..${f(max.z)}) height ${f(max.y)} | ` +
+      `beak ${f(tip.z)} in front, ${f(tip.y)} high | ` +
+      `lowest foot ${lowest.toFixed(3)} ${verdict(Math.abs(lowest) < 0.01)}`
+    );
+  }
+
+  /** Walks one cycle and measures how far a foot moves while it stands on the ground. */
+  function describeWalk({ group, pose }, cycle, stride) {
+    const steps = 240;
+    const feet = group.getObjectsByProperty('name', 'foot');
+    const landed = new Map(); // foot → the place where it stands
+    let slide = 0;
+    let fewest = feet.length;
+    for (let i = 0; i <= steps; i++) {
+      const walk = i / steps;
+      group.position.z = walk * cycle * stride;
+      pose({ walk, stride });
+      let standing = 0;
+      for (const foot of feet) {
+        const { x, y, z } = foot.getWorldPosition(new THREE.Vector3());
+        if (y > 1e-6) {
+          landed.delete(foot);
+          continue;
+        }
+        standing++;
+        if (!landed.has(foot)) landed.set(foot, { x, z });
+        slide = Math.max(slide, Math.hypot(x - landed.get(foot).x, z - landed.get(foot).z));
+      }
+      fewest = Math.min(fewest, standing);
+    }
+    group.position.z = 0;
+    return `slides ${slide.toFixed(4)}, at least ${fewest} foot down ${verdict(slide < 0.001 && fewest > 0)}`;
+  }
+
+  function describeBeak({ pose, beak }, { forward, height }) {
+    pose({ drink: 1 });
+    const { z, y } = beak.getWorldPosition(new THREE.Vector3());
+    const off = Math.hypot(z - forward, y - height);
+    return `beak at drink 1: ${off.toFixed(3)} from [${forward}, ${height}] ${verdict(off < 0.03)}`;
+  }
+
+  function describeMeshes({ group }) {
+    let [meshes, feathers, triangles] = [0, 0, 0];
+    group.traverse((object) => {
+      if (!object.isMesh) return;
+      const copies = object.isInstancedMesh ? object.count : 1;
+      if (object.isInstancedMesh) feathers += copies;
+      meshes++;
+      triangles += ((object.geometry.index?.count ?? object.geometry.attributes.position.count) / 3) * copies;
+    });
+    return `${feathers} feathers, ${triangles} triangles, ${meshes} meshes`;
+  }
+
+  /**
+   * Prints one line per pose and per rule; all in units (1 = 100 mm). A line that says WRONG breaks a promise
+   * that the comments in lib/hen.js make.
+   * @returns {string[]} the same lines
+   */
+  function check() {
+    const lines = [];
+    const kinds = [
+      ['hen', createHen(), HEN_POSES, HEN_CYCLE, HEN_BEAK],
+      ['chick', createChick(), CHICK_POSES, CHICK_CYCLE, CHICK_BEAK],
+    ];
+    for (const [name, animal, poses, cycle, beak] of kinds) {
+      lines.push(`${name}: ${describeMeshes(animal)}`);
+      for (const [title, pose] of Object.entries(poses)) {
+        lines.push(`${name} ${title.padEnd(9)} ${describePose(animal, pose)}`);
+      }
+      for (const stride of [1, 0.5]) {
+        lines.push(`${name} walks, stride ${stride}: ${describeWalk(animal, cycle, stride)}`);
+      }
+      lines.push(`${name} ${describeBeak(animal, beak)}`);
+    }
+    for (const line of lines) console.log(line);
+    return lines;
+  }
+
+  window.film = {
+    ready: Promise.resolve(),
+    canvas: stage.canvas,
+    duration: VIEWS.length,
+    // the pose jumps from one second to the next, so the shutter stays shut whatever the caller asks for
+    draw: (t, { samples } = {}) => stage.draw(t, update, { samples, shutter: 0 }),
+    check,
+  };
+</script>

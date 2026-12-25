@@ -1,0 +1,56 @@
+{
+  "lang": "vi",
+  "rate": 5,
+  "tail": 1.6,
+  "strings": {
+    "day": "NGÀY",
+    "waterline": "MẶT NƯỚC",
+    "outlet": "THẤP HƠN",
+    "title": "ỐNG\nXI PHÔNG"
+  },
+  "lines": [
+    {
+      "id": "tank",
+      "text": "Bạn nuôi | một con *cua* | trong *bể kính*.",
+      "gap": 0.1,
+      "cues": { "crabIn": "cua", "glass": "bể" }
+    },
+    {
+      "id": "dirt",
+      "text": "Nhưng vài hôm sau, | đáy bể | *đầy cặn*.",
+      "gap": 0.1,
+      "cues": { "daysPass": "vài", "bottom": "đáy", "dirty": "đầy" }
+    },
+    {
+      "id": "scoop",
+      "text": "Bạn múc từng | *ca nước* đổ đi, | nhưng cặn lại | *bay tung lên*.",
+      "gap": 0.15,
+      "cues": { "firstMug": "múc", "secondMug": "đi", "swirl": "bay" }
+    },
+    {
+      "id": "hose",
+      "text": "Người *thông minh* | như bạn | lấy một cái *ống* | đổ đầy nước, | một đầu | để dưới *đáy bể*, | đầu kia thả | *thấp hơn* mặt nước.",
+      "gap": 0.25,
+      "cues": {
+        "smart": "thông",
+        "hoseIn": "ống",
+        "fill": "đầy",
+        "intakeDown": "đáy",
+        "outletDown": "kia",
+        "lower": "thấp"
+      }
+    },
+    {
+      "id": "flow",
+      "text": "Nước *tự chảy* ra, | kéo cặn theo, | *không cần máy bơm*.",
+      "gap": 0.25,
+      "cues": { "flow": "tự", "dirtLeaves": "kéo", "noPump": "không" }
+    },
+    {
+      "id": "congrats",
+      "text": "Vậy thì | *xin chúc mừng bạn*, | bạn đã phát minh ra | *ống xi phông*!",
+      "rate": 3.8,
+      "cues": { "congrats": "xin", "title": "ống" }
+    }
+  ]
+}

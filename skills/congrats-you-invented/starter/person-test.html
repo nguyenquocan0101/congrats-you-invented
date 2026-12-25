@@ -1,0 +1,288 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Person test</title>
+<!--
+  Every camera angle and pose of the person, one per second: second 0 shows VIEWS[0], second 1 shows VIEWS[1], …
+  Draw them all at once:
+    node tools/render.mjs sheet person-test.html 0:47:1 cols=10 width=216 samples=4
+  Look at these after a change in lib/person.js, then run the check by numbers in the console:
+    await window.film.ready; window.film.check()
+-->
+<script type="importmap">
+  {
+    "imports": {
+      "three": "./node_modules/three/build/three.module.js",
+      "three/addons/": "./node_modules/three/examples/jsm/"
+    }
+  }
+</script>
+<script type="module">
+  import * as THREE from 'three';
+  import { clamp } from './lib/ease.js';
+  import { ARM_REACH, HAND_REST, PERSON_CYCLE, createPerson } from './lib/person.js';
+  import { createMug } from './lib/props.js';
+  import { createStage } from './lib/stage.js';
+
+  const stage = createStage();
+
+  // ───────────────────────── The views
+  /** Camera angles: position, point it looks at, vertical field of view in degrees. */
+  const CAMERAS = {
+    diagonal: { from: [13, 9, 23], to: [0, 4.8, 0], fov: 32 },
+    side: { from: [27, 6, 0.1], to: [0, 4.8, 0.3], fov: 32 },
+    right: { from: [-21, 8, 14], to: [0, 4.8, 0.3], fov: 32 },
+    front: { from: [0.6, 6, 27], to: [0, 4.8, 0], fov: 32 },
+    behind: { from: [-9, 9, -24], to: [0, 4.8, 0], fov: 32 },
+    top: { from: [0, 29, 0.6], to: [0, 3, 0.1], fov: 32 },
+    low: { from: [8, 1, 24], to: [0, 4.8, 0], fov: 32 },
+    face: { from: [0.3, 8, 11.5], to: [0, 7.7, 0], fov: 30 }, // the head fills a third of the picture
+    faceSide: { from: [6.5, 8.8, 9], to: [0, 7.7, 0], fov: 30 },
+    hand: { from: [4, 7, 10], to: [1, 5.4, 2.4], fov: 26 },
+    feet: { from: [5, 2.4, 9], to: [0, 0.9, 0.2], fov: 30 },
+    row: { from: [0, 11, 50], to: [0, 4.6, 0], fov: 34 },
+  };
+
+  const bend = 1;
+  /** camera, pose, what: 'plain' (default), 'farmer', 'mug' or 'people'. */
+  const VIEWS = [
+    // 0–8: camera angles and close-ups
+    { camera: 'diagonal' },
+    { camera: 'side' },
+    { camera: 'right' },
+    { camera: 'front' },
+    { camera: 'behind' },
+    { camera: 'top' },
+    { camera: 'low' },
+    { camera: 'feet' },
+    { camera: 'faceSide' },
+    // 9–18: the face
+    { camera: 'face' },
+    { camera: 'face', pose: { mood: 0.5 } },
+    { camera: 'face', pose: { mood: 1 } },
+    { camera: 'face', pose: { mood: -0.5 } },
+    { camera: 'face', pose: { mood: -1 } },
+    { camera: 'face', pose: { mood: 1, turn: 0.6 } },
+    { camera: 'face', pose: { turn: -1.2 } },
+    { camera: 'face', pose: { nod: 0.5 } },
+    { camera: 'face', pose: { nod: -0.5 } },
+    { camera: 'face', what: 'farmer', pose: { mood: 1 } },
+    // 19–26: the walk
+    { camera: 'side', pose: { walk: 0, stride: 1 } },
+    { camera: 'side', pose: { walk: 0.125, stride: 1 } },
+    { camera: 'side', pose: { walk: 0.25, stride: 1 } },
+    { camera: 'side', pose: { walk: 0.375, stride: 1 } },
+    { camera: 'side', pose: { walk: 0.5, stride: 1 } },
+    { camera: 'side', pose: { walk: 0.75, stride: 1 } },
+    { camera: 'side', pose: { walk: 0.8, stride: 0.5 } },
+    { camera: 'diagonal', pose: { walk: 0.25, stride: 1 } },
+    // 27–37: the arms
+    { camera: 'side', pose: { left: [0.7, 5.5, 3] } },
+    { camera: 'side', pose: { left: [0.9, 4.6, 1.6] } },
+    { camera: 'front', pose: { left: [0.7, 5.5, 3], right: [-0.7, 5.5, 3] } },
+    { camera: 'front', pose: { left: [4.4, 6.35, 0], right: [-4.4, 6.35, 0] } },
+    { camera: 'front', pose: { left: [1.8, 9.6, 0.4], right: [-1.8, 9.6, 0.4] } },
+    { camera: 'diagonal', pose: { left: [2, 9, 9], right: [-9, 2, 2] } }, // both out of reach
+    { camera: 'diagonal', pose: { left: [-0.4, 5, 2], right: [0.2, 4.2, 2] } },
+    { camera: 'behind', pose: { left: [1.4, 5.8, 2.6], right: [-2.8, 8, 1] } },
+    { camera: 'hand', pose: { left: [1.1, 5.4, 2.9] } },
+    { camera: 'hand', what: 'mug', pose: { left: [1.1, 5.4, 2.9] } },
+    { camera: 'diagonal', what: 'mug', pose: { left: [1.1, 6.6, 2.2], mood: 0.6 } },
+    // 38–45: bending
+    { camera: 'side', pose: { bend: 0.25 } },
+    { camera: 'side', pose: { bend: 0.5 } },
+    { camera: 'side', pose: { bend: 0.75 } },
+    { camera: 'side', pose: { bend } },
+    { camera: 'side', pose: { bend, left: [0.8, 0.4, 2.6], right: [-0.8, 0.4, 2.6] } },
+    { camera: 'diagonal', pose: { bend, left: [0.8, 0.4, 2.6], right: [-0.8, 0.4, 2.6] } },
+    { camera: 'front', pose: { bend, left: [0.8, 0.4, 2.6] } },
+    { camera: 'behind', pose: { bend, left: [0.8, 0.4, 2.6] } },
+    // 46–47: other people
+    { camera: 'diagonal', what: 'farmer', pose: { mood: 0.6 } },
+    { camera: 'row', what: 'people', pose: { mood: 0.8 } },
+  ];
+
+  const FARMER = { shirt: '#c8322a', plaid: true, hat: true, hair: '#6b3f22' };
+  /** A person with the handle of a mug in the left hand. */
+  function personWithMug() {
+    const person = createPerson();
+    const mug = createMug();
+    mug.group.rotation.y = 0;
+    mug.group.position.set(-1, -0.62, 0);
+    person.hands.left.add(mug.group);
+    return person;
+  }
+  const CREATE = {
+    plain: () => [createPerson()],
+    farmer: () => [createPerson(FARMER)],
+    mug: () => [personWithMug()],
+    people: () => [
+      createPerson({
+        skin: '#8a5636',
+        hair: '#1d1512',
+        shirt: '#f0b429',
+        trousers: '#4a4f5c',
+        shoes: '#e8e2d6',
+      }),
+      createPerson(FARMER),
+      createPerson({ skin: '#f3cba8', hair: '#c9772e', shirt: '#5a6fd0', plaid: true, trousers: '#6b4a34' }),
+    ],
+  };
+  const created = new Map();
+  function people(what) {
+    if (!created.has(what)) {
+      const list = CREATE[what]();
+      for (const { group } of list) stage.scene.add(group);
+      created.set(what, list);
+    }
+    return created.get(what);
+  }
+
+  function update(t) {
+    const { camera, pose, what = 'plain' } = VIEWS[clamp(Math.floor(t + 1e-6), 0, VIEWS.length - 1)];
+    const shown = people(what);
+    for (const list of created.values()) for (const { group } of list) group.visible = list === shown;
+    shown.forEach((person, i) => {
+      person.group.position.x = (i - (shown.length - 1) / 2) * 5.4;
+      person.pose(pose);
+    });
+    const { from, to, fov } = CAMERAS[camera];
+    stage.camera.position.set(...from);
+    stage.camera.fov = fov;
+    stage.camera.lookAt(...to);
+    stage.camera.updateProjectionMatrix();
+    stage.light.center.set(...to);
+    stage.light.radius = shown.length > 1 ? 11 : 7;
+  }
+
+  // ───────────────────────── Check by numbers: feet on the ground, no sliding, hands at their points
+  const POSES = {
+    rest: {},
+    walk0: { walk: 0, stride: 1 },
+    walk25: { walk: 0.25, stride: 1 },
+    walk70: { walk: 0.7, stride: 1 },
+    bend50: { bend: 0.5 },
+    bend: { bend: 1 },
+    turn: { turn: 1.2, nod: 0.5 },
+  };
+  /** Pose, then the point of the left hand; the right hand gets its mirror image. */
+  const POINTS = [
+    [{}, HAND_REST],
+    [{}, [0.6, 5.5, 3]],
+    [{}, [1.2, 4, 2.2]],
+    [{}, [1.2, 8, 2.6]],
+    [{}, [3.6, 6.4, 0.6]],
+    [{}, [-0.4, 5.2, 1.8]],
+    [{ walk: 0.3, stride: 1 }, [0.8, 5.4, 2.4]],
+    [{ bend: 0.5 }, [0.8, 2.5, 2.8]],
+    [{ bend: 1 }, [0.8, 0.35, 2]],
+    [{ bend: 1 }, [0.8, 0.35, 3]],
+  ];
+  const TOO_FAR = [
+    [6, 6.4, 0],
+    [1, 6, 9],
+    [2, 14, 1],
+  ];
+
+  const f = (x) => x.toFixed(2);
+  const verdict = (ok) => (ok ? 'ok' : 'WRONG');
+  const boxOf = (object) => {
+    object.updateWorldMatrix(true, true);
+    return new THREE.Box3().setFromObject(object, true);
+  };
+  const feetOf = ({ group }) => group.getObjectsByProperty('name', 'foot');
+
+  function describePose(person, values) {
+    person.pose(values);
+    const { min, max } = boxOf(person.group);
+    const lowest = Math.min(...feetOf(person).map((foot) => boxOf(foot).min.y)); // one foot may be in the air
+    return (
+      `width ${f(max.x - min.x)} depth ${f(max.z - min.z)} height ${f(max.y)} | ` +
+      `lowest foot ${lowest.toFixed(3)} ${verdict(Math.abs(lowest) < 0.01)}, ` +
+      `lowest of all ${min.y.toFixed(3)} ${verdict(min.y > -0.01)}`
+    );
+  }
+
+  /** Walks one cycle and measures how far a foot moves while it stands, and how deep a sole goes into the ground. */
+  function describeWalk(person, stride) {
+    const steps = 240;
+    const feet = feetOf(person);
+    const landed = new Map(); // foot → the place where it stands
+    let [slide, deepest, fewest] = [0, 0, feet.length];
+    for (let i = 0; i <= steps; i++) {
+      const walk = i / steps;
+      person.group.position.z = walk * PERSON_CYCLE * stride;
+      person.pose({ walk, stride });
+      let standing = 0;
+      for (const foot of feet) {
+        const { x, y, z } = foot.getWorldPosition(new THREE.Vector3());
+        if (y > 1e-6) {
+          landed.delete(foot);
+          deepest = Math.min(deepest, boxOf(foot).min.y);
+          continue;
+        }
+        standing++;
+        if (!landed.has(foot)) landed.set(foot, { x, z });
+        slide = Math.max(slide, Math.hypot(x - landed.get(foot).x, z - landed.get(foot).z));
+      }
+      fewest = Math.min(fewest, standing);
+    }
+    person.group.position.z = 0;
+    const ok = slide < 0.001 && fewest > 0 && deepest > -0.01;
+    return `slides ${slide.toFixed(4)}, at least ${fewest} foot down, sole down to ${deepest.toFixed(3)} ${verdict(ok)}`;
+  }
+
+  /** Distance between the thing in each hand and the point it was sent to. */
+  function describeHands(person, pose, [x, y, z]) {
+    person.pose({ ...pose, left: [x, y, z], right: [-x, y, z] });
+    const off = Math.max(
+      person.hands.left.position.distanceTo(new THREE.Vector3(x, y, z)),
+      person.hands.right.position.distanceTo(new THREE.Vector3(-x, y, z)),
+    );
+    return `hands ${JSON.stringify(pose)} to ±${x}, ${y}, ${z}: ${off.toFixed(4)} away ${verdict(off < 0.001)}`;
+  }
+
+  /** Out of reach: the arm is straight and points at the point. */
+  function describeStretch(person, point) {
+    person.pose({ left: point });
+    const shoulder = new THREE.Vector3(1.05, 6.35, 0);
+    const wanted = new THREE.Vector3(...point).sub(shoulder);
+    const arm = person.hands.left.position.clone().sub(shoulder);
+    const ok = Math.abs(arm.length() - ARM_REACH) < 0.01 && arm.angleTo(wanted) < 0.01;
+    return `arm to ${point}, too far: ${f(arm.length())} long, ${arm.angleTo(wanted).toFixed(4)} rad off ${verdict(ok)}`;
+  }
+
+  /** Two hands that are left alone hang where HAND_REST says. */
+  function describeRest(person) {
+    person.pose();
+    const off = person.hands.left.position.distanceTo(new THREE.Vector3(...HAND_REST));
+    return `hand at rest: ${off.toFixed(4)} from HAND_REST ${verdict(off < 0.001)}`;
+  }
+
+  /**
+   * Prints one line per pose and per rule; all in units (1 = 100 mm). A line that says WRONG breaks a promise that
+   * the comments in lib/person.js make.
+   * @returns {string[]} the same lines
+   */
+  function check() {
+    const person = createPerson();
+    const lines = Object.entries(POSES).map(
+      ([title, pose]) => `${title.padEnd(7)} ${describePose(person, pose)}`,
+    );
+    lines.push(`with hat ${describePose(createPerson(FARMER), {})}`);
+    for (const stride of [1, 0.5]) lines.push(`walks, stride ${stride}: ${describeWalk(person, stride)}`);
+    lines.push(describeRest(person));
+    for (const [pose, point] of POINTS) lines.push(describeHands(person, pose, point));
+    for (const point of TOO_FAR) lines.push(describeStretch(person, point));
+    for (const line of lines) console.log(line);
+    return lines;
+  }
+
+  window.film = {
+    ready: Promise.resolve(),
+    canvas: stage.canvas,
+    duration: VIEWS.length,
+    // the pose jumps from one second to the next, so the shutter stays shut whatever the caller asks for
+    draw: (t, { samples } = {}) => stage.draw(t, update, { samples, shutter: 0 }),
+    check,
+  };
+</script>

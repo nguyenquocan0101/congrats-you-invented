@@ -1,0 +1,56 @@
+{
+  "lang": "en",
+  "rate": 5.5,
+  "tail": 1.6,
+  "strings": {
+    "day": "DAY",
+    "waterline": "WATER LEVEL",
+    "outlet": "LOWER",
+    "title": "SIPHON"
+  },
+  "lines": [
+    {
+      "id": "tank",
+      "text": "Say you keep | a *crab* | in a *glass tank*.",
+      "gap": 0.1,
+      "cues": { "crabIn": "crab", "glass": "glass" }
+    },
+    {
+      "id": "dirt",
+      "text": "But a few | days later, | the bottom is | *covered in dirt*.",
+      "gap": 0.1,
+      "cues": { "daysPass": "few", "bottom": "bottom", "dirty": "covered" }
+    },
+    {
+      "id": "scoop",
+      "text": "You scoop it out | *cup by cup*, | but the dirt just | *swirls up*.",
+      "gap": 0.15,
+      "cues": { "firstMug": "scoop", "secondMug": "cup#2", "swirl": "swirls" }
+    },
+    {
+      "id": "hose",
+      "text": "Someone as | *smart* as you | fills a *hose* | with water, | keeps one end | on the *bottom*, | and drops | the other | *below the waterline*.",
+      "gap": 0.25,
+      "cues": {
+        "smart": "smart",
+        "hoseIn": "hose",
+        "fill": "water",
+        "intakeDown": "bottom",
+        "outletDown": "drops",
+        "lower": "below"
+      }
+    },
+    {
+      "id": "flow",
+      "text": "The water | *runs out by itself* | and takes | the *dirt* along, | with *no pump*.",
+      "gap": 0.25,
+      "cues": { "flow": "runs", "dirtLeaves": "takes", "noPump": "no" }
+    },
+    {
+      "id": "congrats",
+      "text": "So *congratulations*, | you just invented | the *siphon*!",
+      "rate": 3.8,
+      "cues": { "congrats": "congratulations", "title": "siphon" }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "name": "congrats-you-invented-starter",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "render": "node tools/render.mjs",
+    "timing": "node tools/timing.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.66.1",
+    "three": "0.170.0"
+  }
+}

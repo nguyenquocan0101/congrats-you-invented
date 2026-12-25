@@ -1,0 +1,42 @@
+{
+  "lang": "vi",
+  "duration": 20.534,
+  "voice": false,
+  "strings": {"day":"NGÀY","waterline":"MẶT NƯỚC","outlet":"THẤP HƠN","title":"ỐNG\nXI PHÔNG"},
+  "cues": {"crabIn":0.8,"glass":1.2,"daysPass":1.9,"bottom":2.7,"dirty":3.1,"firstMug":3.8,"secondMug":4.8,"swirl":5.8,"smart":6.75,"hoseIn":8.15,"fill":8.55,"intakeDown":9.95,"outletDown":10.75,"lower":11.15,"flow":12.4,"dirtLeaves":13.2,"noPump":14,"congrats":15.576,"title":18.145},
+  "lines": [
+    {"id":"tank","start":0,"end":1.6,"words":[["Bạn",0,0.2],["nuôi",0.2,0.4],["một",0.4,0.6],["con",0.6,0.8],["cua",0.8,1],["trong",1,1.2],["bể",1.2,1.4],["kính.",1.4,1.6]]},
+    {"id":"dirt","start":1.7,"end":3.5,"words":[["Nhưng",1.7,1.9],["vài",1.9,2.1],["hôm",2.1,2.3],["sau,",2.3,2.5],["đáy",2.7,2.9],["bể",2.9,3.1],["đầy",3.1,3.3],["cặn.",3.3,3.5]]},
+    {"id":"scoop","start":3.6,"end":6.4,"words":[["Bạn",3.6,3.8],["múc",3.8,4],["từng",4,4.2],["ca",4.2,4.4],["nước",4.4,4.6],["đổ",4.6,4.8],["đi,",4.8,5],["nhưng",5.2,5.4],["cặn",5.4,5.6],["lại",5.6,5.8],["bay",5.8,6],["tung",6,6.2],["lên.",6.2,6.4]]},
+    {"id":"hose","start":6.55,"end":11.95,"words":[["Người",6.55,6.75],["thông",6.75,6.95],["minh",6.95,7.15],["như",7.15,7.35],["bạn",7.35,7.55],["lấy",7.55,7.75],["một",7.75,7.95],["cái",7.95,8.15],["ống",8.15,8.35],["đổ",8.35,8.55],["đầy",8.55,8.75],["nước,",8.75,8.95],["một",9.15,9.35],["đầu",9.35,9.55],["để",9.55,9.75],["dưới",9.75,9.95],["đáy",9.95,10.15],["bể,",10.15,10.35],["đầu",10.55,10.75],["kia",10.75,10.95],["thả",10.95,11.15],["thấp",11.15,11.35],["hơn",11.35,11.55],["mặt",11.55,11.75],["nước.",11.75,11.95]]},
+    {"id":"flow","start":12.2,"end":14.8,"words":[["Nước",12.2,12.4],["tự",12.4,12.6],["chảy",12.6,12.8],["ra,",12.8,13],["kéo",13.2,13.4],["cặn",13.4,13.6],["theo,",13.6,13.8],["không",14,14.2],["cần",14.2,14.4],["máy",14.4,14.6],["bơm.",14.6,14.8]]},
+    {"id":"congrats","start":15.05,"end":18.934,"words":[["Vậy",15.05,15.313],["thì",15.313,15.576],["xin",15.576,15.839],["chúc",15.839,16.103],["mừng",16.103,16.366],["bạn,",16.366,16.629],["bạn",16.829,17.092],["đã",17.092,17.355],["phát",17.355,17.618],["minh",17.618,17.882],["ra",17.882,18.145],["ống",18.145,18.408],["xi",18.408,18.671],["phông!",18.671,18.934]]}
+  ],
+  "captions": [
+    {"start":0,"end":0.4,"words":[["BẠN",false],["NUÔI",false]]},
+    {"start":0.4,"end":1,"words":[["MỘT",false],["CON",false],["CUA",true]]},
+    {"start":1,"end":1.7,"words":[["TRONG",false],["BỂ",true],["KÍNH",true]]},
+    {"start":1.7,"end":2.7,"words":[["NHƯNG",false],["VÀI",false],["HÔM",false],["SAU",false]]},
+    {"start":2.7,"end":3.1,"words":[["ĐÁY",false],["BỂ",false]]},
+    {"start":3.1,"end":3.6,"words":[["ĐẦY",true],["CẶN",true]]},
+    {"start":3.6,"end":4.2,"words":[["BẠN",false],["MÚC",false],["TỪNG",false]]},
+    {"start":4.2,"end":5.2,"words":[["CA",true],["NƯỚC",true],["ĐỔ",false],["ĐI",false]]},
+    {"start":5.2,"end":5.8,"words":[["NHƯNG",false],["CẶN",false],["LẠI",false]]},
+    {"start":5.8,"end":6.55,"words":[["BAY",true],["TUNG",true],["LÊN",true]]},
+    {"start":6.55,"end":7.15,"words":[["NGƯỜI",false],["THÔNG",true],["MINH",true]]},
+    {"start":7.15,"end":7.55,"words":[["NHƯ",false],["BẠN",false]]},
+    {"start":7.55,"end":8.35,"words":[["LẤY",false],["MỘT",false],["CÁI",false],["ỐNG",true]]},
+    {"start":8.35,"end":9.15,"words":[["ĐỔ",false],["ĐẦY",false],["NƯỚC",false]]},
+    {"start":9.15,"end":9.55,"words":[["MỘT",false],["ĐẦU",false]]},
+    {"start":9.55,"end":10.55,"words":[["ĐỂ",false],["DƯỚI",false],["ĐÁY",true],["BỂ",true]]},
+    {"start":10.55,"end":11.15,"words":[["ĐẦU",false],["KIA",false],["THẢ",false]]},
+    {"start":11.15,"end":12.17,"words":[["THẤP",true],["HƠN",true],["MẶT",false],["NƯỚC",false]]},
+    {"start":12.2,"end":13.2,"words":[["NƯỚC",false],["TỰ",true],["CHẢY",true],["RA",false]]},
+    {"start":13.2,"end":14,"words":[["KÉO",false],["CẶN",false],["THEO",false]]},
+    {"start":14,"end":15.02,"words":[["KHÔNG",true],["CẦN",true],["MÁY",true],["BƠM",true]]},
+    {"start":15.05,"end":15.576,"words":[["VẬY",false],["THÌ",false]]},
+    {"start":15.576,"end":16.829,"words":[["XIN",true],["CHÚC",true],["MỪNG",true],["BẠN",true]]},
+    {"start":16.829,"end":18.145,"words":[["BẠN",false],["ĐÃ",false],["PHÁT",false],["MINH",false],["RA",false]]},
+    {"start":18.145,"end":19.434,"words":[["ỐNG",true],["XI",true],["PHÔNG",true]]}
+  ]
+}

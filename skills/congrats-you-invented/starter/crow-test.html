@@ -1,0 +1,290 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Crow test</title>
+<!--
+  Every camera angle and pose of the crow, one per second: second 0 shows VIEWS[0], second 1 shows VIEWS[1], …
+  Draw them all at once:
+    node tools/render.mjs sheet crow-test.html 0:37:1 cols=8 width=270 samples=4
+  With ?flight the page shows a flight in real time, from the ground to a post. Every single picture of it:
+    node tools/render.mjs sheet "crow-test.html?flight" 0.2:2.3:0.0333333 cols=11 width=196 samples=4
+  Look at these after a change in lib/crow.js, then run the check by numbers in the console:
+    await window.film.ready; window.film.check()
+-->
+<script type="importmap">
+  {
+    "imports": {
+      "three": "./node_modules/three/build/three.module.js",
+      "three/addons/": "./node_modules/three/examples/jsm/"
+    }
+  }
+</script>
+<script type="module">
+  import * as THREE from 'three';
+  import { clamp } from './lib/ease.js';
+  import { CROW_BEAK, createCrow, flightPath } from './lib/crow.js';
+  import { createStage } from './lib/stage.js';
+
+  const stage = createStage();
+  const inFlight = new URLSearchParams(location.search).has('flight');
+
+  // ───────────────────────── The views
+  /** Camera angles: position, point it looks at, vertical field of view in degrees. */
+  const CAMERAS = {
+    diagonal: { from: [7.5, 5, 12.5], to: [0, 1.9, 0.2], fov: 32 },
+    side: { from: [16.5, 2.6, 0.1], to: [0, 1.9, 0.1], fov: 32 },
+    right: { from: [-13, 4.5, 7], to: [0, 1.9, 0.2], fov: 32 },
+    front: { from: [0.6, 3, 15], to: [0, 1.9, 0], fov: 32 },
+    behind: { from: [-5.5, 5, -13.5], to: [0, 1.9, 0], fov: 32 },
+    top: { from: [0, 17, 0.6], to: [0, 1.5, 0.1], fov: 32 },
+    head: { from: [3.2, 3.6, 4.8], to: [0, 2.85, 1.3], fov: 30 },
+    feet: { from: [2.6, 1.3, 4.4], to: [0, 0.5, 0.2], fov: 28 },
+    wing: { from: [4.5, 6.5, 4.5], to: [2, 2.1, -0.2], fov: 34 },
+    // with open wings, which are 9 wide
+    wideDiagonal: { from: [12, 9, 20], to: [0, 2, 0], fov: 34 },
+    wideSide: { from: [24, 4, 1], to: [0, 2, 0], fov: 34 },
+    wideFront: { from: [0.6, 3, 24], to: [0, 2, 0], fov: 34 },
+    wideBehind: { from: [-8, 7, -21], to: [0, 2, 0], fov: 34 },
+    wideTop: { from: [0, 25, 0.6], to: [0, 1.5, 0], fov: 34 },
+    below: { from: [3, 0.4, 13], to: [0, 6, 0], fov: 44, height: 5 },
+    row: { from: [0, 7, 32], to: [0, 2, 0], fov: 34 },
+    flight: { from: [5, 8, 46], to: [0, 3.6, 0], fov: 34 },
+  };
+
+  const open = 1;
+  /** camera, pose, what: 'crow' (default) or 'seeds'. */
+  const VIEWS = [
+    // 0–8: camera angles and close-ups
+    { camera: 'diagonal' },
+    { camera: 'side' },
+    { camera: 'right' },
+    { camera: 'front' },
+    { camera: 'behind' },
+    { camera: 'top' },
+    { camera: 'head' },
+    { camera: 'feet' },
+    { camera: 'head', pose: { caw: 1 } },
+    // 9–18: pecking and the head
+    { camera: 'side', pose: { peck: 0.5 } },
+    { camera: 'side', pose: { peck: 1 } },
+    { camera: 'diagonal', pose: { peck: 1 } },
+    { camera: 'behind', pose: { peck: 1 } },
+    { camera: 'front', pose: { yaw: 0.5 } },
+    { camera: 'front', pose: { yaw: 1 } },
+    { camera: 'diagonal', pose: { yaw: -1 } },
+    { camera: 'front', pose: { roll: 0.6 } },
+    { camera: 'front', pose: { roll: -0.6, yaw: 0.4 } },
+    { camera: 'side', pose: { peck: 0.5, caw: 1 } },
+    // 19–25: the wings change places between 0.34 and 0.35
+    { camera: 'wideDiagonal', pose: { open: 0.17 } },
+    { camera: 'wideDiagonal', pose: { open: 0.34 } },
+    { camera: 'wideDiagonal', pose: { open: 0.35 } },
+    { camera: 'wideDiagonal', pose: { open: 0.65 } },
+    { camera: 'wideFront', pose: { open: 0.35 } },
+    { camera: 'wideBehind', pose: { open: 0.65 } },
+    { camera: 'wing', pose: { open } },
+    // 26–36: flying
+    { camera: 'wideDiagonal', pose: { open } },
+    { camera: 'wideDiagonal', pose: { open, flap: 1 } },
+    { camera: 'wideDiagonal', pose: { open, flap: -1 } },
+    { camera: 'wideFront', pose: { open, flap: 1, lag: 0 } },
+    { camera: 'wideFront', pose: { open, flap: 0, lag: 1 } },
+    { camera: 'wideFront', pose: { open, flap: -0.5, lag: 0.5 } },
+    { camera: 'wideSide', pose: { open, pitch: -0.6, tuck: 0 } },
+    { camera: 'wideSide', pose: { open, pitch: 0.4 } },
+    { camera: 'wideBehind', pose: { open, flap: 0.4 } },
+    { camera: 'wideTop', pose: { open } },
+    { camera: 'below', pose: { open, flap: 0.3 } },
+    // 37: no two of them are alike
+    { camera: 'row', what: 'seeds' },
+  ];
+
+  const CREATE = {
+    crow: () => [createCrow()],
+    seeds: () => [1, 2, 3].map((seed) => createCrow({ seed })),
+  };
+  const created = new Map();
+  function crows(what) {
+    if (!created.has(what)) {
+      const list = CREATE[what]();
+      for (const { group } of list) stage.scene.add(group);
+      created.set(what, list);
+    }
+    return created.get(what);
+  }
+
+  /** From the ground to a post, turned by a quarter at both ends. */
+  const POST = 2.2;
+  const STAYS = [
+    [0, 0.4, [-5, 0, 0], 0],
+    [1.8, 2.6, [5, POST, 0], 0],
+  ];
+  const flight = flightPath(STAYS);
+  if (inFlight) {
+    const post = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.5, 0.5, POST, 24).translate(0, POST / 2, 0),
+      new THREE.MeshStandardMaterial({ color: '#9a6a3c', roughness: 0.85 }),
+    );
+    post.position.set(...STAYS[1][2]).setY(0);
+    post.castShadow = post.receiveShadow = true;
+    stage.scene.add(post);
+  }
+
+  function look({ from, to, fov }, radius) {
+    stage.camera.position.set(...from);
+    stage.camera.fov = fov;
+    stage.camera.lookAt(...to);
+    stage.camera.updateProjectionMatrix();
+    stage.light.center.set(...to);
+    stage.light.radius = radius;
+  }
+
+  function fly(crow, t) {
+    const { position, heading, pose } = flight(t);
+    crow.group.position.set(...position);
+    crow.group.rotation.y = heading;
+    crow.pose(pose);
+  }
+
+  function update(t) {
+    if (inFlight) {
+      fly(crows('crow')[0], t);
+      look(CAMERAS.flight, 9);
+      return;
+    }
+    const { camera, pose, what = 'crow' } = VIEWS[clamp(Math.floor(t + 1e-6), 0, VIEWS.length - 1)];
+    const shown = crows(what);
+    for (const list of created.values()) for (const { group } of list) group.visible = list === shown;
+    shown.forEach((crow, i) => {
+      crow.group.position.set((i - (shown.length - 1) / 2) * 4, CAMERAS[camera].height ?? 0, 0);
+      crow.pose(pose);
+    });
+    look(CAMERAS[camera], shown.length > 1 ? 8 : pose?.open ? 6 : 3.6);
+  }
+
+  // ───────────────────────── Check by numbers: feet, beak, wings, flight
+  const POSES = {
+    rest: {},
+    peck50: { peck: 0.5 },
+    peck: { peck: 1 },
+    yaw: { yaw: 1 },
+    roll: { roll: 0.6 },
+    caw: { caw: 1 },
+    open: { open: 1, tuck: 0 },
+    flying: { open: 1 },
+    up: { open: 1, flap: 1 },
+    down: { open: 1, flap: -1 },
+  };
+
+  const f = (x) => x.toFixed(2);
+  const verdict = (ok) => (ok ? 'ok' : 'WRONG');
+
+  /** Box around an object as it is posed now, without its hidden parts. */
+  function boxOf(object) {
+    object.updateWorldMatrix(true, true);
+    const box = new THREE.Box3();
+    object.traverseVisible((child) => {
+      if (!child.isMesh) return;
+      if (child.isInstancedMesh) child.computeBoundingBox();
+      const own = child.isInstancedMesh
+        ? child.boundingBox
+        : new THREE.Box3().setFromBufferAttribute(child.geometry.attributes.position);
+      box.union(own.clone().applyMatrix4(child.matrixWorld));
+    });
+    return box;
+  }
+  const lowestFoot = ({ group }) => {
+    group.updateWorldMatrix(true, true);
+    const feet = group.getObjectsByProperty('name', 'foot');
+    return Math.min(...feet.map((foot) => new THREE.Box3().setFromObject(foot, true).min.y));
+  };
+
+  function describePose(crow, values) {
+    crow.pose(values);
+    const { min, max } = boxOf(crow.group);
+    const tip = crow.beak.getWorldPosition(new THREE.Vector3());
+    const foot = lowestFoot(crow);
+    const stands = !(values.tuck ?? values.open);
+    return (
+      `width ${f(max.x - min.x)} depth ${f(max.z - min.z)} (${f(min.z)}..${f(max.z)}) height ${f(max.y)} | ` +
+      `beak ${f(tip.z)} in front, ${f(tip.y)} high | lowest foot ${foot.toFixed(3)}` +
+      (stands ? ` ${verdict(Math.abs(foot) < 0.015)}` : '')
+    );
+  }
+
+  /** How many pairs of wings are drawn: it has to be one, always. */
+  function wingPairs({ group }) {
+    let feathers = 0;
+    group.traverseVisible((child) => (feathers += child.isInstancedMesh ? child.count : 0));
+    return feathers;
+  }
+
+  function describeWings(crow) {
+    const counts = new Map(); // number of feathers in the picture → at how many values of `open`
+    for (let i = 0; i <= 1000; i++) {
+      crow.pose({ open: i / 1000 });
+      const n = wingPairs(crow);
+      counts.set(n, (counts.get(n) ?? 0) + 1);
+    }
+    const list = [...counts].map(([n, times]) => `${n} feathers at ${times} values`).join(', ');
+    return `wings from folded to open: ${list} ${verdict(counts.size === 2 && counts.get(wingPairs(crow)) === 651)}`;
+  }
+
+  function describeFlight(crow) {
+    const steps = 480; // per second
+    const before = new THREE.Vector3();
+    let [fastest, lowest, turn, feetOff] = [0, Infinity, 0, 0];
+    let last = null;
+    for (let i = 0; i <= 2.6 * steps; i++) {
+      const t = i / steps;
+      const { position, heading, flying } = flight(t);
+      fly(crow, t);
+      if (last !== null) {
+        fastest = Math.max(fastest, before.distanceTo(crow.group.position) * steps);
+        turn = Math.max(turn, Math.abs(heading - last) * steps);
+      }
+      last = heading;
+      before.copy(crow.group.position);
+      if (!flying) feetOff = Math.max(feetOff, Math.abs(lowestFoot(crow) - position[1]));
+      else if (i % 8 === 0) lowest = Math.min(lowest, boxOf(crow.group).min.y);
+    }
+    crow.group.position.set(0, 0, 0);
+    crow.group.rotation.y = 0;
+    return (
+      `flight of ${f(Math.hypot(10, POST))}: top speed ${f(fastest)} per second, turns ${f(turn)} rad per second, ` +
+      `lowest feather ${f(lowest)} ${verdict(lowest > -0.05)}, standing feet ${feetOff.toFixed(3)} from their place ` +
+      `${verdict(feetOff < 0.015 && fastest < 14)}`
+    );
+  }
+
+  function describeBeak({ pose, beak }) {
+    pose({ peck: 1 });
+    const { z, y } = beak.getWorldPosition(new THREE.Vector3());
+    const off = Math.hypot(z - CROW_BEAK.forward, y - CROW_BEAK.height);
+    return `beak at peck 1: ${off.toFixed(3)} from [${CROW_BEAK.forward}, ${CROW_BEAK.height}] ${verdict(off < 0.03)}`;
+  }
+
+  /**
+   * Prints one line per pose and per rule; all in units (1 = 100 mm). A line that says WRONG breaks a promise that
+   * the comments in lib/crow.js make.
+   * @returns {string[]} the same lines
+   */
+  function check() {
+    const crow = createCrow();
+    const lines = Object.entries(POSES).map(
+      ([title, pose]) => `${title.padEnd(7)} ${describePose(crow, pose)}`,
+    );
+    lines.push(describeBeak(crow), describeWings(crow), describeFlight(crow));
+    for (const line of lines) console.log(line);
+    return lines;
+  }
+
+  window.film = {
+    ready: Promise.resolve(),
+    canvas: stage.canvas,
+    duration: inFlight ? 2.6 : VIEWS.length,
+    // the pose jumps from one second to the next, so the shutter stays shut; only the flight moves
+    draw: (t, { samples, shutter } = {}) =>
+      stage.draw(t, update, { samples, shutter: inFlight ? shutter : 0 }),
+    check,
+  };
+</script>
